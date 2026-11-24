@@ -25,5 +25,6 @@ CIP_BATCHES = " \
     v6.12.112-cip33 \
     v6.12.114-cip34 \
     v6.12.117-cip35 \
+    v6.12.118-cip36 \
 "
-LINUX_VERSION:ecu150v2 = "6.12.117"
+LINUX_VERSION:ecu150v2 = "6.12.118"
