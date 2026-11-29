@@ -1,0 +1,49 @@
+From 9d225297088ab24a65a849f917ff2c100a9d65b8 Mon Sep 17 00:00:00 2001
+From: Jiawen Liu <1298662399@qq.com>
+Date: Sat, 20 Jun 2026 12:39:31 +0400
+Subject: [PATCH] spi: nxp-fspi: disable runtime PM on probe failures
+
+[ Upstream commit 5d14285d60ba95561609a293064654a0c7d7d928 ]
+
+nxp_fspi_probe() enables runtime PM and autosuspend before
+several operations that can fail.
+
+Some failure paths returned directly before the devm cleanup
+action was installed, leaving runtime PM enabled.
+
+Route those failures through a common runtime PM cleanup path.
+Use pm_runtime_resume_and_get() for the initial clock enable.
+
+Signed-off-by: Jiawen Liu <1298662399@qq.com>
+Link: https://patch.msgid.link/tencent_8FC0B8DFAF4AE67AEBA20548045D53A77707@qq.com
+Signed-off-by: Mark Brown <broonie@kernel.org>
+Signed-off-by: Sasha Levin <sashal@kernel.org>
+---
+ drivers/spi/spi-nxp-fspi.c | 5 +++--
+ 1 file changed, 3 insertions(+), 2 deletions(-)
+
+diff --git a/drivers/spi/spi-nxp-fspi.c b/drivers/spi/spi-nxp-fspi.c
+index 6255ee80a346..574a8ec960d2 100644
+--- a/drivers/spi/spi-nxp-fspi.c
++++ b/drivers/spi/spi-nxp-fspi.c
+@@ -1432,10 +1432,10 @@ static int nxp_fspi_probe(struct platform_device *pdev)
+ 	pm_runtime_use_autosuspend(dev);
+ 
+ 	/* enable clock */
+-	ret = pm_runtime_get_sync(f->dev);
++	ret = pm_runtime_resume_and_get(f->dev);
+ 	if (ret < 0) {
+ 		dev_err(f->dev, "Failed to enable clock %d\n", __LINE__);
+-		goto err_put_ctrl;
++		goto err_disable_clk;
+ 	}
+ 
+ 	/* Clear potential interrupts */
+@@ -1491,6 +1491,7 @@ static int nxp_fspi_probe(struct platform_device *pdev)
+ 	return 0;
+ 
+ err_disable_clk:
++	pm_runtime_dont_use_autosuspend(dev);
+ 	pm_runtime_disable(dev);
+ 
+ err_put_ctrl:
