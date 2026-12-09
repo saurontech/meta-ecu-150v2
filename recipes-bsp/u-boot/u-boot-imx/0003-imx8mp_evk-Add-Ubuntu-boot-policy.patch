@@ -1,4 +1,4 @@
-From 2e44dfbe3c1df58198b504f001c491a9520adae2 Mon Sep 17 00:00:00 2001
+From 405d797ef6335e138d1243d03ec3b0a35b9c5238 Mon Sep 17 00:00:00 2001
 From: "suricata.lu" <suricata.lu@gmail.com>
 Date: Tue, 26 May 2026 16:19:08 +0800
 Subject: [PATCH] imx8mp_evk: Add Ubuntu boot policy
@@ -10,8 +10,9 @@ ECU-150v2 boots Canonical's Ubuntu image from the SD card or the eMMC.
   MSP430 counts down from 60 s and resets the whole board when it
   reaches zero; one low-to-high edge stops it. Doing it before autoboot
   keeps the board up while it sits at the U-Boot prompt as well.
-- board_late_init(): force bootcmd = "ecu150v2_ubuntu_boot" on every
-  boot, so a bootcmd saved with saveenv cannot replace it.
+- board_late_init(): force bootcmd = "ecu150v2_ubuntu_boot" and
+  fdtfile = "imx8mp-ecu150v2.dtb" on every boot, so values saved with
+  saveenv cannot replace them. The default fdtfile is the NXP EVK dtb.
 - board_mmc_get_env_dev(): return the U-Boot mmc number of the boot
   device (SD card = mmc 1, eMMC = mmc 0) instead of the Boot ROM number
   (SD card = 1, eMMC = 2). The ECU-150v2 device tree sets
@@ -30,11 +31,11 @@ ECU-150v2 boots Canonical's Ubuntu image from the SD card or the eMMC.
 
 Upstream-Status: Inappropriate [not-applicable]
 ---
- board/freescale/imx8mp_evk/imx8mp_evk.c | 130 ++++++++++++++++++++++++
- 1 file changed, 130 insertions(+)
+ board/freescale/imx8mp_evk/imx8mp_evk.c | 138 ++++++++++++++++++++++++
+ 1 file changed, 138 insertions(+)
 
 diff --git a/board/freescale/imx8mp_evk/imx8mp_evk.c b/board/freescale/imx8mp_evk/imx8mp_evk.c
-index 306c8377edd..15a7b72d9f7 100644
+index 306c8377edd..0edaef3a580 100644
 --- a/board/freescale/imx8mp_evk/imx8mp_evk.c
 +++ b/board/freescale/imx8mp_evk/imx8mp_evk.c
 @@ -31,6 +31,7 @@
@@ -45,7 +46,7 @@ index 306c8377edd..15a7b72d9f7 100644
  
  DECLARE_GLOBAL_DATA_PTR;
  
-@@ -660,6 +661,122 @@ static void system_reset_gpio(void)
+@@ -660,6 +661,123 @@ static void system_reset_gpio(void)
  	gpio_set_output(M2B_RESET_GPIO, 1);
  }
  
@@ -123,6 +124,7 @@ index 306c8377edd..15a7b72d9f7 100644
 + * Interface with boot.scr: before sourcing it, this command sets
 + *   mmcdev       - U-Boot mmc number of the boot device
 + *   opteeoverlay - "yes"
++ * fdtfile is "imx8mp-ecu150v2.dtb": board_late_init() sets it on every boot.
 + * sr_ir_v2_cmd is not run: it would set opteeoverlay to "no", and the dtb
 + * it copies is not needed because boot.scr loads Ubuntu's own dtb.
 + */
@@ -168,7 +170,7 @@ index 306c8377edd..15a7b72d9f7 100644
  /* ========== ECU-150v2: EEPROM MAC Address ========== */
  static int ecu_setup_mac_from_eeprom(void)
  {
-@@ -713,6 +830,12 @@ static int ecu_setup_mac_from_eeprom(void)
+@@ -713,6 +831,12 @@ static int ecu_setup_mac_from_eeprom(void)
  
  int board_late_init(void)
  {
@@ -181,7 +183,7 @@ index 306c8377edd..15a7b72d9f7 100644
  #if CONFIG_IS_ENABLED(ENV_IS_IN_MMC)
  	board_late_mmc_env_init();
  #endif
-@@ -730,6 +853,13 @@ int board_late_init(void)
+@@ -730,6 +854,20 @@ int board_late_init(void)
  	puts("DeviceName is ECU150V2.\n");
  	env_set("devicename", "ecu150v2");
  
@@ -191,6 +193,13 @@ index 306c8377edd..15a7b72d9f7 100644
 +	 * replace it.
 +	 */
 +	env_set("bootcmd", "ecu150v2_ubuntu_boot");
++
++	/*
++	 * Force fdtfile on every boot as well. The Ubuntu Core boot.scr and the
++	 * kernel snap's FIT use the dtb name as the configuration name; the
++	 * default from CONFIG_DEFAULT_FDT_FILE is the NXP EVK dtb.
++	 */
++	env_set("fdtfile", "imx8mp-ecu150v2.dtb");
 +
  	return 0;
  }

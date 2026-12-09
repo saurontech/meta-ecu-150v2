@@ -9,3 +9,12 @@ SRC_URI:append:ecu150v2 = " \
 
 # HAB support: hab_status / hab_auth_img commands in U-Boot.
 SRC_URI:append:ecu150v2 = "${@' file://hab.cfg' if d.getVar('SECURE_BOOT_ENABLED') == '1' else ''}"
+
+# Room for the Ubuntu kernel when Ubuntu Core boots a FIT with bootm.
+SRC_URI:append:ecu150v2 = " file://ubuntu-kernel-bootm-len.cfg"
+
+# boot.scr for the Ubuntu Server image, built from boot.cmd with mkimage
+# (u-boot.inc, UBOOT_ENV) and deployed next to imx-boot as boot.scr.
+SRC_URI:append:ecu150v2 = " file://boot.cmd"
+UBOOT_ENV:ecu150v2 = "boot"
+UBOOT_ENV_SUFFIX:ecu150v2 = "scr"
