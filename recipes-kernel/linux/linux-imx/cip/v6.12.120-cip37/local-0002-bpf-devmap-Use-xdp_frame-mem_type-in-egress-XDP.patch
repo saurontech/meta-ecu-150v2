@@ -1,0 +1,44 @@
+From e4b08411b904b27c2643e8360e1636efdf3dc1a4 Mon Sep 17 00:00:00 2001
+From: "suricata.lu" <suricata.lu@gmail.com>
+Date: Thu, 10 Dec 2026 10:42:04 +0800
+Subject: [PATCH] bpf: devmap: Use xdp_frame::mem_type in egress XDP
+
+Patch 2270 in this folder, the stable backport of upstream commit
+b3ca872947ef ("bpf: Use the frame mem type in devmap egress XDP"), sets
+the memory type of the on-stack rxq in dev_map_bpf_prog_run() from the
+redirected frame, so that bpf_xdp_adjust_tail() releases fragments of a
+page_pool frame back to the pool. The 6.12 backport writes it as
+
+	rxq.mem = xdpf->mem;
+
+because struct xdp_frame in plain 6.12 still has struct xdp_mem_info mem.
+The NXP kernel has upstream 6.14's fe00a94376c4 ("xdp: get rid of
+xdp_frame::mem.id"), which replaced that member with
+enum xdp_mem_type mem_type, so the line no longer builds:
+
+  error: 'struct xdp_frame' has no member named 'mem'
+
+Copy the memory type the same way cpumap.c already does in the NXP
+kernel (rxq.mem.type = xdpf->mem_type). Only the type is used when the
+fragments are released (__xdp_return() takes an enum xdp_mem_type), so
+this keeps the intent of the fix. NXP lf-6.18.y does not have this fix
+yet.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+---
+ kernel/bpf/devmap.c | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/kernel/bpf/devmap.c b/kernel/bpf/devmap.c
+index 368c9d50aa8b..41ced624ac57 100644
+--- a/kernel/bpf/devmap.c
++++ b/kernel/bpf/devmap.c
+@@ -348,7 +348,7 @@ static int dev_map_bpf_prog_run(struct bpf_prog *xdp_prog,
+ 
+ 		xdp_convert_frame_to_buff(xdpf, &xdp);
+ 		xdp.txq = &txq;
+-		rxq.mem = xdpf->mem;
++		rxq.mem.type = xdpf->mem_type;
+ 		xdp.rxq = &rxq;
+ 
+ 		act = bpf_prog_run_xdp(xdp_prog, &xdp);
